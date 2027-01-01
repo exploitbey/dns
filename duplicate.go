@@ -1,5 +1,7 @@
 package dns
 
+import "strings"
+
 //go:generate go run duplicate_generate.go
 
 // IsDuplicate checks of r1 and r2 are duplicates of each other, excluding the TTL.
@@ -34,4 +36,21 @@ func (r1 *RR_Header) isDuplicate(_r2 RR) bool {
 }
 
 // isDuplicateName checks if the domain names s1 and s2 are equal.
-func isDuplicateName(s1, s2 string) bool { return equal(s1, s2) }
+func isDuplicateName(s1, s2 string) bool {
+	if equal(s1, s2) {
+		return true
+	}
+	if !strings.Contains(s1, `\`) && !strings.Contains(s2, `\`) {
+		return false
+	}
+	var b1, b2 [maxDomainNameWireOctets]byte
+	n1, err := PackDomainName(s1, b1[:], 0, nil, false)
+	if err != nil {
+		return false
+	}
+	n2, err := PackDomainName(s2, b2[:], 0, nil, false)
+	if err != nil {
+		return false
+	}
+	return n1 == n2 && equal(string(b1[:n1]), string(b2[:n2]))
+}
